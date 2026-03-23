@@ -1,1 +1,149 @@
-{"wildlife": [], "police": [], "water": [], "fire": [], "medical": []}
+{
+  "wildlife": [
+    {
+      "case_number": "W001",
+      "location": "abcd",
+      "dispatch": "Officer Johnson",
+      "situation": "Deer spotted in residential area",
+      "open_status": "open",
+      "stack_rank": 3
+    },
+    {
+      "case_number": "W002",
+      "location": "Riverside Road, Seattle",
+      "dispatch": "Officer Martinez",
+      "situation": "Coyote sighting near school",
+      "open_status": "closed",
+      "stack_rank": 5
+    },
+    {
+      "case_number": "W003",
+      "location": "Lake Harriet Trail, Minneapolis, MN",
+      "dispatch": "Officer Patel",
+      "situation": "Ducklings blocking a bike path",
+      "open_status": "open",
+      "stack_rank": 10
+    },
+    {
+      "case_number": "W004",
+      "location": "Lake Harriet Trail, Minneapolis, MN",
+      "dispatch": "Officer Patel",
+      "situation": "Ducklings blocking a bike path",
+      "open_status": "open",
+      "stack_rank": 10
+    },
+
+    {
+      "case_number": "W005",
+      "location": "Lake Harriet Trail, Minneapolis, MN",
+      "dispatch": "Officer Patel",
+      "situation": "Ducklings blocking a bike path",
+      "open_status": "open",
+      "stack_rank": 10
+    },
+    {
+      "case_number": "W006",
+      "location": "Lake Harriet Trail, Minneapolis, MN",
+      "dispatch": "Officer Patel",
+      "situation": "Ducklings blocking a bike path",
+      "open_status": "open",
+      "stack_rank": 10
+    }
+  ],
+  "police": [
+    {
+      "case_number": "P001",
+      "location": "5th Avenue, New York",
+      "dispatch": "Officer Smith",
+      "situation": "Traffic accident with injuries",
+      "open_status": "open",
+      "stack_rank": 1
+    },
+    {
+      "case_number": "P002",
+      "location": "Main Street, Boston",
+      "dispatch": "Officer Davis",
+      "situation": "Noise complaint from residents",
+      "open_status": "open",
+      "stack_rank": 4
+    },
+    {
+      "case_number": "P003",
+      "location": "Downtown, Los Angeles",
+      "dispatch": "Officer Thompson",
+      "situation": "Traffic violation checkpoint",
+      "open_status": "closed",
+      "stack_rank": 6
+    },
+    {
+      "case_number": "P004",
+      "location": "Broadway & Pine Street, Seattle, WA",
+      "dispatch": "Officer Nguyen",
+      "situation": "Multi-vehicle collision blocking intersection with reported injuries",
+      "open_status": "open",
+      "stack_rank": 0
+    }
+  ],
+  "water": [
+    {
+      "case_number": "WA001",
+      "location": "East River, New York",
+      "dispatch": "Tech Williams",
+      "situation": "Water main break on Park Avenue",
+      "open_status": "open",
+      "stack_rank": 2
+    },
+    {
+      "case_number": "WA002",
+      "location": "Harbor District, Seattle",
+      "dispatch": "Tech Anderson",
+      "situation": "Water contamination alert",
+      "open_status": "open",
+      "stack_rank": 2
+    }
+  ],
+  "fire": [
+    {
+      "case_number": "F001",
+      "location": "Industrial Zone, Chicago",
+      "dispatch": "Captain Harris",
+      "situation": "Structure fire in warehouse",
+      "open_status": "open",
+      "stack_rank": 1
+    },
+    {
+      "case_number": "F002",
+      "location": "Residential Area, Denver",
+      "dispatch": "Captain Clark",
+      "situation": "Car fire on Highway 25",
+      "open_status": "closed",
+      "stack_rank": 3
+    }
+  ],
+  "medical": [
+    {
+      "case_number": "M001",
+      "location": "County Hospital, Miami",
+      "dispatch": "Paramedic Lee",
+      "situation": "Patient with heart attack symptoms",
+      "open_status": "open",
+      "stack_rank": 1
+    },
+    {
+      "case_number": "M002",
+      "location": "Shopping Mall, Phoenix",
+      "dispatch": "Paramedic Miller",
+      "situation": "Fall with possible fracture",
+      "open_status": "open",
+      "stack_rank": 3
+    },
+    {
+      "case_number": "M003",
+      "location": "Residential Home, Austin",
+      "dispatch": "Paramedic Rodriguez",
+      "situation": "Respiratory distress in elderly patient",
+      "open_status": "closed",
+      "stack_rank": 4
+    }
+  ]
+}
