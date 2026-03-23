@@ -4,6 +4,8 @@ folium==0.17.0
 geopy==2.4.1
 matplotlib==3.9.2
 pandas==2.2.3
+pytest==8.4.2
+pytest-cov==7.1.0
 Requests==2.32.3
 streamlit==1.39.0
 streamlit_folium==0.23.1
