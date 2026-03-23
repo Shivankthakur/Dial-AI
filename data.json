@@ -2,7 +2,7 @@
   "wildlife": [
     {
       "case_number": "W001",
-      "location": "abcd",
+      "location": "",
       "dispatch": "Officer Johnson",
       "situation": "Deer spotted in residential area",
       "open_status": "open",
@@ -128,14 +128,6 @@
       "situation": "Patient with heart attack symptoms",
       "open_status": "open",
       "stack_rank": 1
-    },
-    {
-      "case_number": "M002",
-      "location": "Shopping Mall, Phoenix",
-      "dispatch": "Paramedic Miller",
-      "situation": "Fall with possible fracture",
-      "open_status": "open",
-      "stack_rank": 3
     },
     {
       "case_number": "M003",

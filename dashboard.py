@@ -6,7 +6,7 @@ from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
 import os
 import tempfile
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 import time
 import folium
 from folium.plugins import MarkerCluster
@@ -81,6 +81,31 @@ _rate_limited_geocode = RateLimiter(geolocator.geocode, min_delay_seconds=1)
 # Persistent cache file for geocoded coordinates keyed by case_number
 GEOCODE_CACHE_PATH = "geocoded_cache.json"
 FAILED_GEOCODE_RETRY_COOLDOWN_SECONDS = 5 * 60
+LOW_CONFIDENCE_LOCATION_VALUES = {"abcd", "abcde", "test", "unknown", "n/a", "none", "null", "tbd", "sample"}
+
+
+def build_geocode_response(query: str, reason: str, error_code: str, latitude=None, longitude=None) -> dict:
+    return {
+        "latitude": latitude,
+        "longitude": longitude,
+        "query": query,
+        "reason": reason,
+        "error_code": error_code,
+    }
+
+
+def validate_location_input(location: str) -> Optional[dict]:
+    normalized = (location or "").strip().lower()
+    if not normalized:
+        return build_geocode_response(location, "Empty location", "EMPTY_LOCATION")
+
+    if normalized in LOW_CONFIDENCE_LOCATION_VALUES:
+        return build_geocode_response(location, "Location looks like placeholder text", "MATCH_REJECTED_LOW_CONFIDENCE")
+
+    if "," not in normalized and " " not in normalized and normalized.isalpha() and len(normalized) < 5:
+        return build_geocode_response(location, "Location is too short and vague to geocode safely", "MATCH_REJECTED_LOW_CONFIDENCE")
+
+    return None
 
 
 def build_geocode_candidates(location: str) -> List[str]:
@@ -111,37 +136,36 @@ def build_geocode_candidates(location: str) -> List[str]:
 @st.cache_data(ttl=24 * 60 * 60)
 def cached_geocode(location: str) -> dict:
     attempts = 2
-    if not location or not location.strip():
-        return {"latitude": None, "longitude": None, "query": location, "reason": "Empty location"}
+    validation_error = validate_location_input(location)
+    if validation_error:
+        return validation_error
 
     candidate_locations = build_geocode_candidates(location)
 
     last_error = None
+    last_error_code = "LOCATION_NOT_FOUND"
     for candidate in candidate_locations:
         for attempt in range(attempts):
             try:
                 loc = _rate_limited_geocode(candidate, timeout=10)
                 if loc:
                     reason = "Matched geocoder result"
+                    error_code = "OK_EXACT_MATCH"
                     if candidate != location:
                         reason = "Matched fallback area from broader location query"
-                    return {
-                        "latitude": loc.latitude,
-                        "longitude": loc.longitude,
-                        "query": candidate,
-                        "reason": reason
-                    }
+                        error_code = "OK_FALLBACK_MATCH"
+                    return build_geocode_response(candidate, reason, error_code, loc.latitude, loc.longitude)
             except Exception as e:
                 last_error = f"{type(e).__name__}: {e}"
+                last_error_code = "GEOCODER_EXCEPTION"
                 logging.warning(f"Geocode attempt {attempt+1} failed for '{candidate}': {e}")
                 time.sleep(1)
 
-    return {
-        "latitude": None,
-        "longitude": None,
-        "query": candidate_locations[-1],
-        "reason": last_error or "No match returned by geocoder"
-    }
+    return build_geocode_response(
+        candidate_locations[-1],
+        last_error or "No match returned by geocoder",
+        last_error_code,
+    )
 
 
 def load_geocode_cache() -> dict:
@@ -230,6 +254,29 @@ def get_coords_for_cases(case_numbers: List[str], locations: List[str]) -> Tuple
     failures: List[dict] = []
     current_time = int(time.time())
     for case_no, loc in zip(case_numbers, locations):
+        validation_error = validate_location_input(loc)
+        if validation_error:
+            coords.append((None, None))
+            failures.append({
+                "case_number": case_no,
+                "location": loc,
+                "query": validation_error.get("query"),
+                "reason": validation_error.get("reason", "Unknown geocoding failure"),
+                "error_code": validation_error.get("error_code", "UNKNOWN_GEOCODING_ERROR"),
+                "retry_after_seconds": FAILED_GEOCODE_RETRY_COOLDOWN_SECONDS,
+            })
+            cache[case_no] = {
+                "location": loc,
+                "latitude": None,
+                "longitude": None,
+                "query": validation_error.get("query"),
+                "reason": validation_error.get("reason", "Unknown geocoding failure"),
+                "error_code": validation_error.get("error_code", "UNKNOWN_GEOCODING_ERROR"),
+                "ts": current_time,
+            }
+            updated = True
+            continue
+
         cached_entry = cache.get(case_no)
         if cached_entry:
             cached_location = cached_entry.get("location")
@@ -252,6 +299,7 @@ def get_coords_for_cases(case_numbers: List[str], locations: List[str]) -> Tuple
                     "location": loc,
                     "query": entry.get("query", loc),
                     "reason": f"{entry.get('reason', 'Unknown geocoding failure')} (retry skipped until cooldown expires)",
+                    "error_code": "RETRY_COOLDOWN_ACTIVE",
                     "retry_after_seconds": retry_after - current_time
                 })
                 continue
@@ -266,6 +314,7 @@ def get_coords_for_cases(case_numbers: List[str], locations: List[str]) -> Tuple
                 "location": loc,
                 "query": geocode_result.get("query"),
                 "reason": geocode_result.get("reason", "Unknown geocoding failure"),
+                "error_code": geocode_result.get("error_code", "UNKNOWN_GEOCODING_ERROR"),
                 "retry_after_seconds": FAILED_GEOCODE_RETRY_COOLDOWN_SECONDS
             })
             cache[case_no] = {
@@ -274,6 +323,7 @@ def get_coords_for_cases(case_numbers: List[str], locations: List[str]) -> Tuple
                 "longitude": None,
                 "query": geocode_result.get("query"),
                 "reason": geocode_result.get("reason", "Unknown geocoding failure"),
+                "error_code": geocode_result.get("error_code", "UNKNOWN_GEOCODING_ERROR"),
                 "ts": int(time.time())
             }
             updated = True
@@ -284,6 +334,7 @@ def get_coords_for_cases(case_numbers: List[str], locations: List[str]) -> Tuple
                 "longitude": latlon[1],
                 "query": geocode_result.get("query"),
                 "reason": geocode_result.get("reason", "Matched geocoder result"),
+                "error_code": geocode_result.get("error_code", "OK_EXACT_MATCH"),
                 "ts": int(time.time())
             }
             updated = True
@@ -320,7 +371,7 @@ def send_post_request(data):
 
 # Streamlit app
 st.title("Emergency Call Insights")
-st.caption("Dashboard data refreshes automatically every 30 seconds. Map updates only when you refresh it.")
+st.caption("Dashboard data refreshes automatically every 5 seconds. Map updates only when you refresh it.")
 
 # Path to the JSON file
 json_file_path = "data.json"
@@ -416,11 +467,6 @@ def render_map_fragment() -> None:
 
     failures = st.session_state.get('map_failures', [])
     retry_failed_requested = False
-    if failures:
-        st.warning(f"Geocoding failed for {len(failures)} location(s). Markers may be missing.")
-        with st.expander("Show geocoding failure details"):
-            st.dataframe(pd.DataFrame(failures), use_container_width=True)
-            retry_failed_requested = st.button("Retry failed geocodes", key="retry_failed_geocodes")
 
     if refresh_requested or retry_failed_requested:
         if retry_failed_requested:
@@ -450,6 +496,27 @@ def render_map_fragment() -> None:
             st.write("No valid locations to display on the map.")
         else:
             st.info("Press Refresh map to load or update map locations.")
+        failures = st.session_state.get('map_failures', [])
+        if failures:
+            failure_df = pd.DataFrame(failures)
+            preferred_columns = [
+                'case_number',
+                'location',
+                'error_code',
+                'reason',
+                'query',
+                'retry_after_seconds',
+            ]
+            visible_columns = [column for column in preferred_columns if column in failure_df.columns]
+            st.warning(f"Geocoding failed for {len(failures)} location(s). Markers may be missing.")
+            st.caption("Failure codes explain why a location could not be mapped or why a retry was skipped.")
+            st.dataframe(failure_df[visible_columns], use_container_width=True, hide_index=True)
+            with st.expander("Show geocoding failure details"):
+                st.dataframe(failure_df[visible_columns], use_container_width=True, hide_index=True)
+                if st.button("Retry failed geocodes", key="retry_failed_geocodes"):
+                    clear_failed_geocode_entries([failure['case_number'] for failure in failures])
+                    cached_geocode.clear()
+                    st.rerun()
         return
 
     center = st.session_state.get('map_center', DEFAULT_MAP_CENTER)
@@ -464,6 +531,28 @@ def render_map_fragment() -> None:
         ).add_to(marker_cluster)
 
     folium_static(m)
+
+    failures = st.session_state.get('map_failures', [])
+    if failures:
+        failure_df = pd.DataFrame(failures)
+        preferred_columns = [
+            'case_number',
+            'location',
+            'error_code',
+            'reason',
+            'query',
+            'retry_after_seconds',
+        ]
+        visible_columns = [column for column in preferred_columns if column in failure_df.columns]
+        st.warning(f"Geocoding failed for {len(failures)} location(s). Markers may be missing.")
+        st.caption("Failure codes explain why a location could not be mapped or why a retry was skipped.")
+        # st.dataframe(failure_df[visible_columns], use_container_width=True, hide_index=True)
+        with st.expander("Show geocoding failure details"):
+            st.dataframe(failure_df[visible_columns], use_container_width=True, hide_index=True)
+            if st.button("Retry failed geocodes", key="retry_failed_geocodes"):
+                clear_failed_geocode_entries([failure['case_number'] for failure in failures])
+                cached_geocode.clear()
+                st.rerun()
 
 
 render_dashboard_fragment()
